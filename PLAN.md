@@ -1477,3 +1477,46 @@ send is still the owner's `--test`); the HTML's look (browser-checked at
 375px, by hand, per this project's convention). The local venv is Python
 3.9 and CI is 3.12, so the first green CI run is the real check of the
 suite itself.
+
+## Incident: a date-dependent test blocked 14 digests over October half-term (found 2026-12-10)
+
+**What happened.** From 16 to 29 Oct 2026 every nightly run went red on
+the `Run tests` step, so the gate skipped `Send nightly digest` for 14
+straight nights. The sweep itself was fine throughout (0 failed API
+calls) and kept committing data and flags — but **10 flags (4 weekend, 6
+holiday) were found and never emailed, 7 of them for trips touching
+October half-term**: the first real school holiday the Holiday product
+existed for. Nobody noticed for six weeks: the run-failure emails either
+aren't switched on or weren't seen, and the weekly owner report that was
+built to surface exactly this never ran, because `REPLY_TO` was never set.
+
+**Cause — a bug in my own test, not in the product.**
+`test_sweep_wiring` (added 2026-10-06) seeded a fake fare on "the next
+Saturday" by the *real* calendar and asserted that exactly one product
+flagged it. Whenever that Saturday fell inside a school-holiday window,
+the fare was correctly a weekend trip *and* a holiday trip, both
+products flagged it, and `assert 2 == 1` failed. Confirmed three ways:
+the failed runs' own logs (`assert 2 == 1` in that test, nothing else
+failing); replaying the test's date logic across the calendar, which
+predicts failures on exactly 16-29 Oct and nowhere else that month; and
+running the whole suite under a faked clock (`time-machine`, throwaway
+venv, CI's Python 3.12 / NumPy versions), which fails on the predicted
+dates and passes on others. Left alone it would have failed again from
+**11 Dec to 31 Dec — all of Christmas** — then every half-term and
+holiday in 2027 (79 nights through August).
+
+**Fix.** The test now freezes the clock (`sweep.datetime` and
+`storage._today_utc`) at fixed dates, so it can't depend on when it runs,
+and a new test pins the overlap as intended behaviour: a Sat-Sun trip in
+half-term is flagged by both products. Verified with the full suite under
+the faked clock on nine dates spanning every predicted window (Dec 10,
+11, 24, 31; Feb 10; Mar 25; May 25; Jul 20; Aug 26): 126 passed on each,
+and no other test reads the real clock (grep). Shipped on 10 Dec, before
+the first failing night.
+
+**The lesson, for this project specifically.** A gate in front of the
+email makes every test part of the delivery path, so a flaky or
+time-dependent test is now an outage, not an annoyance. Tests here must
+be hermetic in *time* as well as in data and network. And the two alarms
+— Actions failure emails, and the Monday owner report — have to actually
+reach the owner, or the gate fails silently in a new way.

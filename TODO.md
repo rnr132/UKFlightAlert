@@ -42,6 +42,21 @@ touch storage — see PLAN.md's 2026-10-06 tests entry for the numbers.
 
 ---
 
+## Connect the two alarms — neither fired during a 14-night outage (2026-12-10)
+
+From 16 to 29 Oct every nightly run was red (a time-dependent test of
+mine, now fixed — PLAN.md's incident entry) and no digest went out for
+two weeks, through October half-term. Two things built to catch that
+never reached you:
+
+1. **Actions failure emails.** GitHub → your account (not the repo)
+   Settings → Notifications → Actions: make sure failed workflow runs
+   email you, and that the address is one you read.
+2. **The Monday owner report** needs `REPLY_TO` (next item). It has never
+   run; it would have said "Sweeps 7, digests 0" on 19 and 26 October.
+
+---
+
 ## Set the REPLY_TO secret (2026-10-06) — the one step only you can do
 
 The digest now sends one message per recipient (nobody sees anyone
